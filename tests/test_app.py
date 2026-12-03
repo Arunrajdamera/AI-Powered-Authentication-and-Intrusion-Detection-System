@@ -40,6 +40,51 @@ class SiemAppTestCase(unittest.TestCase):
         self.assertTrue(user.check_password("StrongPass123!"))
         self.assertNotEqual(user.password_hash, "StrongPass123!")
 
+    def test_bootstrap_creates_admin_on_startup_without_overwriting_existing_password(self):
+        from app import _bootstrap_admin
+
+        class BootstrapConfig(TestingConfig):
+            BOOTSTRAP_ADMIN = True
+            ADMIN_EMAIL = "cloud-admin@example.com"
+            ADMIN_PASSWORD = "CloudAdminPass123!"
+            SECRET_KEY = "admin-bootstrap-integration-test-secret"
+
+        deployed_app = create_app(BootstrapConfig)
+        with deployed_app.app_context():
+            admin = User.query.filter_by(email=BootstrapConfig.ADMIN_EMAIL).one()
+            self.assertTrue(admin.is_admin())
+            self.assertTrue(admin.check_password(BootstrapConfig.ADMIN_PASSWORD))
+            self.assertEqual(AuditLog.query.filter_by(action="BOOTSTRAP_ADMIN").count(), 1)
+
+            client = deployed_app.test_client()
+            response = client.post("/login", data={
+                "email": BootstrapConfig.ADMIN_EMAIL,
+                "password": BootstrapConfig.ADMIN_PASSWORD,
+            }, follow_redirects=True)
+            self.assertEqual(response.status_code, 200)
+            self.assertEqual(response.request.path, "/admin/")
+
+            admin.set_password("ChangedAdminPass123!")
+            db.session.commit()
+            _bootstrap_admin(deployed_app)
+            self.assertTrue(admin.check_password("ChangedAdminPass123!"))
+            self.assertEqual(AuditLog.query.filter_by(action="BOOTSTRAP_ADMIN").count(), 1)
+
+    def test_bootstrap_leaves_an_existing_analyst_in_their_role(self):
+        from app import _bootstrap_admin
+
+        self.app.config.update(
+            BOOTSTRAP_ADMIN=True,
+            ADMIN_EMAIL="analyst@example.com",
+            ADMIN_PASSWORD="CloudAdminPass123!",
+            SECRET_KEY="admin-bootstrap-integration-test-secret",
+        )
+        _bootstrap_admin(self.app)
+        analyst = User.query.filter_by(email="analyst@example.com").one()
+        self.assertEqual(analyst.role.name, "analyst")
+        self.assertTrue(analyst.check_password("StrongPass123!"))
+        self.assertEqual(AuditLog.query.filter_by(action="BOOTSTRAP_ADMIN").count(), 0)
+
     def test_required_database_tables_exist(self):
         tables = set(inspect(db.engine).get_table_names())
         self.assertIn("users", tables)

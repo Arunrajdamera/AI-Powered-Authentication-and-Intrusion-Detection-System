@@ -2,6 +2,7 @@ import logging
 from logging.handlers import RotatingFileHandler
 
 from flask import Flask
+from sqlalchemy.exc import IntegrityError
 
 from config import Config
 from extensions import db, login_manager, csrf, limiter
@@ -44,8 +45,58 @@ def create_app(config_class: type[Config] = Config) -> Flask:
 
     with app.app_context():
         db.create_all()
+        _bootstrap_admin(app)
 
     return app
+
+
+def _bootstrap_admin(app: Flask) -> None:
+    """Create an administrator at the configured address if it is unused."""
+    if not app.config.get("BOOTSTRAP_ADMIN"):
+        return
+
+    from models.user import Role, User
+    from routes.auth import PASSWORD_RE, _valid_email
+    from services.security_service import SecurityService
+
+    email = app.config.get("ADMIN_EMAIL", "")
+    password = app.config.get("ADMIN_PASSWORD", "")
+    if len(email) > 255 or not _valid_email(email) or not PASSWORD_RE.fullmatch(password):
+        app.logger.warning("Admin bootstrap skipped. Set a valid ADMIN_EMAIL and a strong ADMIN_PASSWORD.")
+        return
+
+    secret_key = app.config.get("SECRET_KEY") or ""
+    if len(secret_key) < 32 or secret_key == "replace-with-a-strong-random-secret-key":
+        app.logger.warning("Admin bootstrap skipped. Set a randomly generated SECRET_KEY of at least 32 characters.")
+        return
+
+    for attempt in range(2):
+        existing_user = User.query.filter_by(email=email).first()
+        if existing_user is not None:
+            if not existing_user.is_admin():
+                app.logger.warning("Admin bootstrap skipped. The address is already registered to another role.")
+            return
+
+        admin_role = Role.query.filter_by(name="admin").first()
+        if admin_role is None:
+            admin_role = Role(name="admin", description="Security administrator with full SIEM access")
+
+        admin = User(email=email, role=admin_role)
+        admin.set_password(password)
+        db.session.add(admin)
+
+        try:
+            db.session.flush()
+            SecurityService.audit(None, "BOOTSTRAP_ADMIN", "User", str(admin.id), "Created deployment administrator.")
+            db.session.commit()
+        except IntegrityError:
+            # Another worker may have inserted the role or account first.
+            db.session.rollback()
+            if attempt:
+                raise
+        else:
+            app.logger.info("Deployment administrator bootstrap completed.")
+            return
 
 
 def _configure_logging(app: Flask) -> None:

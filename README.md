@@ -381,6 +381,17 @@ Gunicorn runs the Flask application using:
 gunicorn app:app --bind 0.0.0.0:$PORT
 ```
 
+### Create the Railway administrator
+
+The local `scripts/seed_admin.py` command uses the database configured on your computer. To provision an account in Railway, deploy this version and set these variables in the Railway **web service**:
+
+- `BOOTSTRAP_ADMIN=true` for the provisioning deploy.
+- `ADMIN_EMAIL` set to an address that is unused in the Railway database.
+- `ADMIN_PASSWORD` set to a strong password (12–128 characters with uppercase, lowercase, a number, and a symbol).
+- `SECRET_KEY` set to a randomly generated value of at least 32 characters.
+
+Apply the changes and check the deploy logs for `Deployment administrator bootstrap completed.` Sign in at `/login` to verify access to `/admin/`. If Railway uses PostgreSQL through `DATABASE_URL`, the account persists across deployments. After verifying sign-in on that persistent database, set `BOOTSTRAP_ADMIN=false` and remove `ADMIN_PASSWORD` from the service variables. Provisioning leaves existing passwords and roles intact.
+
 ---
 
 ## Local Setup

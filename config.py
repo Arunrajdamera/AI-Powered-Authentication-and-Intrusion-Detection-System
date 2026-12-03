@@ -63,6 +63,10 @@ class Config:
     PASSWORD_RESET_MINUTES = int(os.getenv("PASSWORD_RESET_MINUTES", "30"))
     # Keep operational SMTP diagnostics visible during local development.
     LOG_TO_CONSOLE = _bool_env("LOG_TO_CONSOLE", True)
+    # Enable explicitly for the deployment that provisions the administrator.
+    BOOTSTRAP_ADMIN = _bool_env("BOOTSTRAP_ADMIN", False)
+    ADMIN_EMAIL = os.getenv("ADMIN_EMAIL", "").strip().lower()
+    ADMIN_PASSWORD = os.getenv("ADMIN_PASSWORD", "")
 
 
 class TestingConfig(Config):
@@ -71,3 +75,4 @@ class TestingConfig(Config):
     SQLALCHEMY_DATABASE_URI = "sqlite:///:memory:"
     LOGIN_RATE_LIMIT = "1000 per minute"
     RATELIMIT_STORAGE_URI = "memory://"
+    BOOTSTRAP_ADMIN = False
