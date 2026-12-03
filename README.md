@@ -5,7 +5,7 @@ An AI-assisted cybersecurity platform that combines secure authentication, authe
 ## Live Deployment
 
 **Production Application:**  
-https://ai-powered-authentication-and-intrusion-dete-productio-81862e28.up.railway.app/
+[Open the live login page](https://ai-powered-authentication-and-intrusion-dete-productio-81862e28.up.railway.app/login)
 
 
 **GitHub Repository:**  
