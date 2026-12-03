@@ -5,7 +5,8 @@ An AI-assisted cybersecurity platform that combines secure authentication, authe
 ## Live Deployment
 
 **Production Application:**  
-https://ai-powered-authentication-and-intrusion-detectio-production.up.railway.app/login
+https://ai-powered-authentication-and-intrusion-dete-productio-81862e28.up.railway.app/
+
 
 **GitHub Repository:**  
 https://github.com/Arunrajdamera/AI-Powered-Authentication-and-Intrusion-Detection-System
